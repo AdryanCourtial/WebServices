@@ -85,22 +85,23 @@ Le message `Recipe` du TP 2 n'a ni `description` ni `status` : le TP 3 les ajout
 
 **Accroche** : « Générer une description prend plusieurs secondes, et le fournisseur échoue parfois. Faut-il faire attendre l'utilisateur ? »
 
-**Notions** : événements NATS JetStream, jobs BullMQ contre événements, cohérence à terme (polling du front).
+**Notions** : événements NATS JetStream (stream, consumer durable, ack), jobs BullMQ contre événements, cohérence à terme (polling du front), découplage et tolérance aux pannes.
 
-**Fourni** : `@recipes/messaging`, les apps enricher et job runner configurées, le faux LLM, `buildPrompt`, le client LLM compatible OpenAI.
+**Fourni** (`base-tp3` = correction du TP 2, plus) : `@recipes/messaging`, les contrats des événements (`events.ts`) et du job (`jobs.ts`, sans tentatives), les apps enricher et job runner configurées mais vides (`buildPrompt`, le client LLM compatible OpenAI), le faux LLM, Redis et NATS dans Compose, l'adresse de NATS dans la config du recipe service, des fixtures déjà enrichies.
 
-| Partie           | Durée  | Les étudiants                                                                 | Ils observent                    |
-| ---------------- | ------ | ----------------------------------------------------------------------------- | -------------------------------- |
-| 1. Les contrats  | 15 min | `description` et `status` dans `Recipe`, types des événements et du job `llm` |                                  |
-| 2. Publier       | 20 min | statut `pending`, publication de `recipe.created`                             | messages dans le monitoring NATS |
-| 3. L'enricher    | 25 min | consomme `recipe.created`, dépose un job `llm`                                | le job attend dans Redis         |
-| 4. Le job runner | 25 min | processor BullMQ, appel au LLM, `text.generated`                              | la file se vide                  |
-| 5. Le retour     | 25 min | `text.generated` → `recipe.enriched` → recette `done`                         | la description apparaît          |
-| 6. Casser        | 10 min | coupent l'enricher puis le job runner                                         | rien n'est perdu                 |
+| Partie           | Durée  | Les étudiants                                                                                                                             | Ils observent                                                          |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 1. Les contrats  | 25 min | récupèrent `base-tp3`, `description` et `status` (7 et 8) dans le `.proto`, le TS, le schéma et `toDto` ; lisent `events.ts` et `jobs.ts` | statut et description vides sur les recettes du TP 2                   |
+| 2. Publier       | 20 min | statut `pending` à la création, publication de `recipe.created`                                                                           | messages dans le monitoring NATS, aucun consumer                       |
+| 3. L'enricher    | 25 min | consomme `recipe.created`, dépose un job `llm`                                                                                            | les jobs attendent dans Redis, y compris ceux de la partie 2           |
+| 4. Le job runner | 20 min | processor BullMQ, appel au LLM, `text.generated`                                                                                          | la file se vide                                                        |
+| 5. Le retour     | 25 min | `text.generated` → `recipe.enriched` → `recipe.events.ts` → recette `done`                                                                | la description apparaît, pour toutes les recettes en attente           |
+| 6. Casser        | 15 min | relancent sans l'enricher, puis sans le job runner (`pnpm --filter '!...'`)                                                               | le message attend dans le stream, le job dans Redis : rien n'est perdu |
+| 7. Bilan         | 10 min | checklist, questions                                                                                                                      |                                                                        |
 
-À régler dans `base-tp3` : les recettes créées au TP 2 n'ont pas de `status` en base, et le défaut `pending` les ferait attendre indéfiniment.
+Les recettes créées au TP 2 n'ont pas de `status` en base : pas de défaut dans le schéma (Mongoose l'appliquerait à la lecture, et le front les rafraîchirait sans fin), le contrôleur pose `pending` à la création et `toDto` renvoie `''` pour les anciennes.
 
-**Bonus** : « Avec `FAKE_FAILURE_RATE=0.3`, que deviennent les recettes concernées, et comment les sauver ? » → retries avec backoff dans les options du job, `text.failed` à la dernière tentative, statut `failed`.
+**Bonus** : « Avec `FAKE_FAILURE_RATE=1`, que devient une nouvelle recette, et comment la sauver ? » → elle reste `pending` (le job échoue une fois, en silence) ; tentatives avec backoff dans `LLM_JOB_OPTIONS`, `text.failed` à la dernière tentative, statut `failed`.
 
 **Questions de réflexion**
 
@@ -117,6 +118,5 @@ Le message `Recipe` du TP 2 n'a ni `description` ni `status` : le TP 3 les ajout
 - [x] Support du TP 1 : `courses/modules/DEVAPI/201-webservices/tp1`
 - [x] Starter du TP 2 (`base-tp2`, avec la correction du TP 1)
 - [x] Support du TP 2 : `courses/modules/DEVAPI/201-webservices/tp2`
-- [ ] TP 3
-
-La correction du TP 2 deviendra le starter du TP 3 (`base-tp3`).
+- [x] Starter du TP 3 (`base-tp3`, avec la correction du TP 2)
+- [x] Support du TP 3 : `courses/modules/DEVAPI/203-microservices/tp3`
