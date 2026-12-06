@@ -46,9 +46,9 @@ export class RecipeView {
   /** Written by the LLM, empty until the enrichment is over */
   description!: string;
 
-  /** `pending` until the enrichment is over: poll until it changes */
-  @ApiProperty({ enum: RECIPE_STATUSES })
-  status!: RecipeStatus;
+  /** `pending` until the enrichment is over: poll until it changes. Empty for the recipes created before the enrichment */
+  @ApiProperty({ enum: ['', ...RECIPE_STATUSES] })
+  status!: '' | RecipeStatus;
 
   /** ISO 8601 date */
   createdAt!: string;

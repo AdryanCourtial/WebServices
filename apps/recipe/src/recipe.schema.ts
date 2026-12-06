@@ -17,8 +17,9 @@ export class Recipe {
   @Prop({ index: true, required: true })
   ownerId!: string;
 
-  @Prop({ default: 'pending', enum: RECIPE_STATUSES, type: String })
-  status!: RecipeStatus;
+  /** Set on creation, not by default: the recipes from before the enrichment have none */
+  @Prop({ enum: RECIPE_STATUSES, type: String })
+  status?: RecipeStatus;
 
   @Prop({ default: [], type: [String] })
   steps!: string[];

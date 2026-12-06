@@ -12,7 +12,8 @@ export interface Recipe {
   id: string;
   ingredients: string[];
   ownerId: string;
-  status: RecipeStatus;
+  /** Empty for the recipes created before the enrichment */
+  status: '' | RecipeStatus;
   steps: string[];
   title: string;
 }
@@ -38,6 +39,7 @@ export interface CreateRecipeRequest {
   title: string;
 }
 
+/** Every call carries the caller's identity in its metadata (see grpc.ts) */
 export interface RecipeServiceClient {
   createRecipe(
     request: CreateRecipeRequest,

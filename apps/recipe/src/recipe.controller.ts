@@ -33,6 +33,7 @@ export class RecipeController {
     const recipe = await this.recipes.create({
       ...request,
       ownerId: requireUserId(metadata),
+      status: 'pending',
     });
     // The enricher takes over: the recipe stays `pending` until it answers
     await this.messaging.publish(Subjects.RecipeCreated, {
@@ -88,7 +89,7 @@ function toDto(recipe: HydratedDocument<Recipe>): RecipeDto {
     id: recipe.id,
     ingredients: recipe.ingredients,
     ownerId: recipe.ownerId,
-    status: recipe.status,
+    status: recipe.status ?? '',
     steps: recipe.steps,
     title: recipe.title,
   };

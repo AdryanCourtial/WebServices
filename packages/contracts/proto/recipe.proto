@@ -20,7 +20,7 @@ message Recipe {
   // Added with the enrichment: new numbers, older clients ignore them
   // Written asynchronously by the enricher
   string description = 7;
-  // pending | done | failed
+  // pending | done | failed, empty for the recipes created before the enrichment
   string status = 8;
 }
 
