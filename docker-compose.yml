@@ -78,8 +78,9 @@ services:
     build: { context: ., target: service, args: { APP: enricher } }
     environment:
       NATS_URL: nats://nats:4222
+      RECIPE_GRPC_URL: recipe:50052
       REDIS_URL: redis://redis:6379
-    depends_on: [nats, redis]
+    depends_on: [nats, redis, recipe]
 
   job-runner:
     <<: *app

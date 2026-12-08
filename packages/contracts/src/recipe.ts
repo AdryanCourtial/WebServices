@@ -39,7 +39,17 @@ export interface CreateRecipeRequest {
   title: string;
 }
 
-/** Every call carries the caller's identity in its metadata (see grpc.ts) */
+/** Written by the enricher, once the LLM has replied */
+export interface SetDescriptionRequest {
+  description: string;
+  id: string;
+  status: 'done' | 'failed';
+}
+
+/**
+ * Every call from the gateway carries the caller's identity in its metadata
+ * (see grpc.ts). `setDescription` is internal: no user behind it
+ */
 export interface RecipeServiceClient {
   createRecipe(
     request: CreateRecipeRequest,
@@ -51,4 +61,5 @@ export interface RecipeServiceClient {
     request: ListRecipesRequest,
     metadata: Metadata,
   ): Observable<ListRecipesResponse>;
+  setDescription(request: SetDescriptionRequest): Observable<Empty>;
 }

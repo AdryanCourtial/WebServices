@@ -23,7 +23,7 @@ Version allégée, sans les améliorations de production :
 | ------------------------- | -------------------------------- | ------------------------------------ |
 | REST                      | front → gateway                  | API publique, documentée par Swagger |
 | gRPC                      | gateway → user, gateway → recipe | contrats `.proto`                    |
-| Événements NATS JetStream | recipe ↔ enricher ↔ job runner   | asynchrone, cohérence à terme        |
+| Événements NATS JetStream | recipe → enricher ← job runner   | asynchrone, cohérence à terme        |
 | Jobs BullMQ               | enricher → job runner            | tâches longues avec retries          |
 
 - **Sécurité** : JWT HS256 signé par le user service, vérifié par la gateway avec le secret partagé, sans appel au user service (sans état).
@@ -87,25 +87,26 @@ Le message `Recipe` du TP 2 n'a ni `description` ni `status` : le TP 3 les ajout
 
 **Notions** : événements NATS JetStream (stream, consumer durable, ack), jobs BullMQ contre événements, cohérence à terme (polling du front), découplage et tolérance aux pannes.
 
-**Fourni** (`base-tp3` = correction du TP 2, plus) : `@recipes/messaging`, les contrats des événements (`events.ts`) et du job (`jobs.ts`, sans tentatives), les apps enricher et job runner configurées mais vides (`buildPrompt`, le client LLM compatible OpenAI), le faux LLM, Redis et NATS dans Compose, l'adresse de NATS dans la config du recipe service, des fixtures déjà enrichies.
+**Fourni** (`base-tp3` = correction du TP 2, plus) : `@recipes/messaging`, les contrats des événements (`events.ts`) et du job (`jobs.ts`, sans tentatives, avec `correlationId` et `replyTo`), les apps enricher et job runner configurées mais vides (`buildPrompt`, le client LLM compatible OpenAI), le faux LLM, Redis et NATS dans Compose, l'adresse de NATS dans la config du recipe service, le client gRPC du recipe service dans les dépendances et la config de l'enricher, des fixtures déjà enrichies.
 
 | Partie           | Durée  | Les étudiants                                                                                                                             | Ils observent                                                          |
 | ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | 1. Les contrats  | 25 min | récupèrent `base-tp3`, `description` et `status` (7 et 8) dans le `.proto`, le TS, le schéma et `toDto` ; lisent `events.ts` et `jobs.ts` | statut et description vides sur les recettes du TP 2                   |
 | 2. Publier       | 20 min | statut `pending` à la création, publication de `recipe.created`                                                                           | messages dans le monitoring NATS, aucun consumer                       |
 | 3. L'enricher    | 25 min | consomme `recipe.created`, dépose un job `llm`                                                                                            | les jobs attendent dans Redis, y compris ceux de la partie 2           |
-| 4. Le job runner | 20 min | processor BullMQ, appel au LLM, `text.generated`                                                                                          | la file se vide                                                        |
-| 5. Le retour     | 25 min | `text.generated` → `recipe.enriched` → `recipe.events.ts` → recette `done`                                                                | la description apparaît, pour toutes les recettes en attente           |
+| 4. Le job runner | 20 min | processor BullMQ, appel au LLM, réponse sur `replyTo`, avec le `correlationId`                                                            | la file se vide                                                        |
+| 5. Le retour     | 25 min | `SetDescription` dans le `.proto` et le recipe service ; l'enricher consomme `enricher.llm-reply` et l'appelle en gRPC                    | la description apparaît, pour toutes les recettes en attente           |
 | 6. Casser        | 15 min | relancent sans l'enricher, puis sans le job runner (`pnpm --filter '!...'`)                                                               | le message attend dans le stream, le job dans Redis : rien n'est perdu |
 | 7. Bilan         | 10 min | checklist, questions                                                                                                                      |                                                                        |
 
 Les recettes créées au TP 2 n'ont pas de `status` en base : pas de défaut dans le schéma (Mongoose l'appliquerait à la lecture, et le front les rafraîchirait sans fin), le contrôleur pose `pending` à la création et `toDto` renvoie `''` pour les anciennes.
 
-**Bonus** : « Avec `FAKE_FAILURE_RATE=1`, que devient une nouvelle recette, et comment la sauver ? » → elle reste `pending` (le job échoue une fois, en silence) ; tentatives avec backoff dans `LLM_JOB_OPTIONS`, `text.failed` à la dernière tentative, statut `failed`.
+**Bonus** : « Avec `FAKE_FAILURE_RATE=1`, que devient une nouvelle recette, et comment la sauver ? » → elle reste `pending` (le job échoue une fois, en silence) ; tentatives avec backoff dans `LLM_JOB_OPTIONS`, réponse `failed` à la dernière tentative, statut `failed`.
 
 **Questions de réflexion**
 
 - Pourquoi l'enricher n'appelle pas le LLM lui-même → isolation de la clé d'API, mise à l'échelle, retries centralisés.
+- Qui peut appeler `SetDescription` → tout service du réseau interne : isolation réseau, authentification entre services (mTLS).
 - `recipe.created` livré deux fois → consommateur idempotent, `jobId` stable.
 - Création de recettes sans limite → rate-limit par utilisateur.
 - Quota du fournisseur avec plusieurs job runners → limiteur BullMQ partagé dans Redis.

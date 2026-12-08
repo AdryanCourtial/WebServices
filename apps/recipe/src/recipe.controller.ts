@@ -9,6 +9,7 @@ import {
   type ListRecipesResponse,
   type Recipe as RecipeDto,
   type RecipeIdRequest,
+  type SetDescriptionRequest,
   Subjects,
 } from '@recipes/contracts';
 import { requireUserId, rpcError } from '@recipes/contracts/grpc';
@@ -71,6 +72,22 @@ export class RecipeController {
       .limit(Math.min(limit || 50, 100));
 
     return { recipes: recipes.map((recipe) => toDto(recipe)) };
+  }
+
+  /** Internal: the enricher writes the description, the gateway never calls it */
+  @GrpcMethod('RecipeService', 'SetDescription')
+  async setDescription({
+    description,
+    id,
+    status,
+  }: SetDescriptionRequest): Promise<Empty> {
+    // A recipe deleted in the meantime simply matches nothing
+    await this.recipes.updateOne(
+      { _id: id },
+      { $set: { status, ...(description ? { description } : {}) } },
+    );
+
+    return {};
   }
 
   /** A malformed id is not found either: no CastError, no 500 */

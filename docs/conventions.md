@@ -51,5 +51,5 @@ Une exception se justifie sur la ligne même :
 
 ```
 feat(gateway): add rate limiting per user
-fix(enricher): ignore duplicated text.generated events
+fix(enricher): ignore duplicated llm replies
 ```

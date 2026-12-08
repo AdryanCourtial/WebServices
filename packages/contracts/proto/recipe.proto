@@ -8,6 +8,8 @@ service RecipeService {
   rpc GetRecipe (RecipeIdRequest) returns (Recipe);
   rpc CreateRecipe (CreateRecipeRequest) returns (Recipe);
   rpc DeleteRecipe (RecipeIdRequest) returns (Empty);
+  // Internal, called by the enricher: the gateway does not expose it
+  rpc SetDescription (SetDescriptionRequest) returns (Empty);
 }
 
 message Recipe {
@@ -40,6 +42,13 @@ message CreateRecipeRequest {
   string title = 1;
   repeated string ingredients = 2;
   repeated string steps = 3;
+}
+
+// done | failed; the description is empty when the status is failed
+message SetDescriptionRequest {
+  string id = 1;
+  string description = 2;
+  string status = 3;
 }
 
 message Empty {}
