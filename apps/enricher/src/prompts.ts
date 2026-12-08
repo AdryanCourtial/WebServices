@@ -1,9 +1,12 @@
-import type { RecipeCreated } from '@recipes/contracts';
-
 const SYSTEM =
   'Tu es un rédacteur culinaire. Tu réponds en français, sans introduction ni commentaire.';
 
-export function buildPrompt(recipe: RecipeCreated) {
+/** Takes the content of a `recipe.created` event */
+export function buildPrompt(recipe: {
+  ingredients: string[];
+  steps: string[];
+  title: string;
+}) {
   const details = [
     `Recette : ${recipe.title}`,
     `Ingrédients : ${recipe.ingredients.join(', ')}`,
